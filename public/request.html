@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get a free quote · Delco Power Washing</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef2f7,#0a0f18);--panel:light-dark(#fff,#121a28);--ink:light-dark(#10223a,#e8eef8);--mute:light-dark(#5b6880,#8d9ab0);--line:light-dark(#dde3ec,#243045);--blue:light-dark(#1d5cff,#5a92ff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+.top{background:#0f2a5c;color:#fff;padding:28px max(5vw,16px) 64px}
+.top h1{font-family:Outfit,sans-serif;font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px;max-width:720px}
+.top p{margin:0;color:#c9d6f2;max-width:620px}
+form{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;max-width:620px;margin:-40px auto 40px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+textarea{min-height:90px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+button{width:100%;min-height:52px;margin-top:18px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:600 17px Inter,sans-serif;cursor:pointer}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.msg{margin-top:14px;font-weight:600}
+.small{font-size:13px;color:var(--mute)}
+@media(max-width:560px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="top">
+ <h1>Get a free quote from Delco</h1>
+ <p>Holiday lighting, power washing and junk removal across Delaware and Chester County. Tell us what you need and we'll get back to you fast.</p>
+</header>
+<form id="f">
+ <label for="name">Your name</label><input id="name" name="name" required autocomplete="name" maxlength="120">
+ <div class="two">
+  <div><label for="phone">Phone</label><input id="phone" name="phone" type="tel" required autocomplete="tel" maxlength="40"></div>
+  <div><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="200"></div>
+ </div>
+ <div class="two">
+  <div><label for="address">Street address</label><input id="address" name="address" autocomplete="street-address" maxlength="200"></div>
+  <div><label for="town">Town</label><input id="town" name="town" autocomplete="address-level2" maxlength="80"></div>
+ </div>
+ <label for="service">What do you need?</label>
+ <select id="service" name="service">
+  <option>Holiday lighting</option><option>House soft wash</option><option>Driveway or patio wash</option><option>Deck wash</option><option>Gutter cleaning</option><option>Junk removal</option><option>Commercial / storefront</option><option>Something else</option>
+ </select>
+ <label for="message">Anything we should know?</label><textarea id="message" name="message" maxlength="2000" placeholder="House size, number of trees, best time to call…"></textarea>
+ <button id="go">Request my quote</button>
+ <p class="msg" id="msg" role="status"></p>
+ <p class="small">We only use your details to reply about your quote.</p>
+</form>
+<script src="config.js"></script>
+<script>
+{
+const CFG = window.DELCO_CONFIG || {};
+const live = CFG.supabaseUrl && CFG.supabaseAnonKey && CFG.companyId;
+const f = document.getElementById('f'), msg = document.getElementById('msg'), go = document.getElementById('go');
+f.addEventListener('submit', async e => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(f));
+  go.disabled = true; msg.textContent = 'Sending…';
+  try {
+    if (live) {
+      const r = await fetch(CFG.supabaseUrl + '/rest/v1/rpc/submit_lead', {method: 'POST', headers: {'Content-Type': 'application/json', apikey: CFG.supabaseAnonKey, Authorization: 'Bearer ' + CFG.supabaseAnonKey},
+        body: JSON.stringify({c: CFG.companyId, p_name: d.name, p_phone: d.phone, p_email: d.email, p_address: d.address, p_town: d.town, p_service: d.service, p_message: d.message})});
+      if (!r.ok) { const t = await r.json().catch(() => ({})); throw new Error(t.message || 'Something went wrong'); }
+    } else {
+      // demo mode: save into this browser's demo data so the CRM shows it
+      const key = 'delco-os-demo-v1', D = JSON.parse(localStorage.getItem(key) || 'null');
+      if (!D) throw new Error('Open the CRM once first so the demo data exists.');
+      const id = crypto.randomUUID(), t = new Date().toISOString();
+      D.leads.push({id, company_id: D.company.id, customer_id: null, name: d.name, phone: d.phone, email: d.email, address: d.address, town: d.town, service: d.service, message: d.message, source: 'website', stage: 'new', value: 0, owner_id: null, first_reply_at: null, created_at: t});
+      D.activities.push({id: crypto.randomUUID(), company_id: D.company.id, lead_id: id, kind: 'system', body: 'Lead came in from website: ' + d.service, created_by: null, created_at: t});
+      localStorage.setItem(key, JSON.stringify(D));
+    }
+    f.reset(); msg.textContent = "Thanks! We got your request and will reach out shortly.";
+  } catch (err) { msg.textContent = err.message === 'too many requests' ? 'We already have your request. We will be in touch soon.' : 'Sorry, that did not send: ' + err.message; }
+  go.disabled = false;
+});
+}
+</script>
+</body>
+</html>
